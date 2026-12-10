@@ -50,6 +50,11 @@ jobs:
         id: sim
         run: node lib/bootSimulator.mjs "${{ inputs.device }}" >> "$GITHUB_OUTPUT"
 
+      # Build WebDriverAgent before any session: built inside the first session request it can take more
+      # than 5 minutes, and the HTTP client gives up on that request (UND_ERR_SOCKET).
+      - name: Build WebDriverAgent
+        run: appium driver run xcuitest build-wda -- --name "${{ inputs.device }}" --sdk "${{ steps.sim.outputs.ios }}"
+
       - name: Start Appium
         run: |
           appium --log-level error > appium.log 2>&1 &
