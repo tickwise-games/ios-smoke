@@ -85,4 +85,4 @@ jobs:
       # Appium's own account of a failure; printed to the log, so the masking applies to it
       - name: Appium log (last lines)
         if: failure()
-        run: test -f appium.log && grep -v "^[Xcode]|info Xcode" appium.log | tail -n 60 || true
+        run: test -f appium.log && grep -vE 'Xcode' appium.log | tail -n 60 || true
