@@ -111,6 +111,8 @@ const browser = await remote({
     'appium:platformVersion': process.env.SIM_IOS,
     // web clicks become real native taps (trusted touches: audio unlock works like for a player)
     'appium:nativeWebTap': true,
+    // a fresh runner's first iOS boot (data migration) takes minutes, longer than Appium's 2-minute default
+    'appium:simulatorStartupTimeout': 900_000,
     // the first session builds WebDriverAgent with xcodebuild: that takes minutes on a fresh runner
     'appium:wdaLaunchTimeout': 900_000,
     'appium:wdaConnectionTimeout': 900_000,
