@@ -46,6 +46,16 @@ jobs:
           npm install --global appium@4.1.0
           appium driver install xcuitest@13.9.1
 
+      # The runner's default Xcode can be older than its newest iOS runtime; WebDriverAgent built with the
+      # wrong SDK is rebuilt inside the session request, which then times out.
+      - name: Use the newest Xcode 26
+        run: |
+          xcode=$(ls -d /Applications/Xcode_26*.app 2>/dev/null | sort -V | tail -n 1)
+          test -n "$xcode" || { echo "no Xcode 26 on this runner:"; ls -d /Applications/Xcode*.app; exit 1; }
+          sudo xcode-select -s "$xcode/Contents/Developer"
+          xcodebuild -version
+          xcrun --sdk iphonesimulator --show-sdk-version
+
       - name: Boot the simulator
         id: sim
         run: node lib/bootSimulator.mjs "${{ inputs.device }}" >> "$GITHUB_OUTPUT"
@@ -57,7 +67,7 @@ jobs:
 
       - name: Start Appium
         run: |
-          appium --log-level error > appium.log 2>&1 &
+          appium --log-level info --log-no-colors > appium.log 2>&1 &
           for i in $(seq 1 60); do curl -sf http://127.0.0.1:4723/status > /dev/null && exit 0; sleep 1; done
           echo "Appium did not start"; exit 1
 
@@ -71,3 +81,8 @@ jobs:
       # Nothing is uploaded: a public repo's artifacts are downloadable by anyone, and Safari's address
       # bar in every screenshot shows the target's domain (log masking does not cover images or files).
       # The screenshots are checked on the runner and vanish with it; the log says what failed.
+
+      # Appium's own account of a failure; printed to the log, so the masking applies to it
+      - name: Appium log (last lines)
+        if: failure()
+        run: test -f appium.log && grep -v "^[Xcode]|info Xcode" appium.log | tail -n 60 || true
