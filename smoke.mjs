@@ -69,8 +69,7 @@ async function run(browser) {
     if (!(await (await byTestId(browser, 'level-l2')).isEnabled()))
       throw new Error('level 2 is still locked after clearing level 1');
   });
-  // Rotation comes after all the taps: on iOS 26 the first native tap after a rotation missed its
-  // button (Appium keeps the web view's old offset), so nothing taps in or after landscape.
+  // Rotation comes after the level is played, so a layout change cannot get in the way of the plan.
   await check(browser, 'level 2, landscape: safe area + screenshot', async () => {
     await (await byTestId(browser, 'play')).click();
     await (await byTestId(browser, 'run')).waitForDisplayed({ timeout: 15_000 });
@@ -113,8 +112,9 @@ const browser = await remote({
     'appium:automationName': 'XCUITest',
     'appium:udid': process.env.SIM_UDID,
     'appium:platformVersion': process.env.SIM_IOS,
-    // web clicks become real native taps (trusted touches: audio unlock works like for a player)
-    'appium:nativeWebTap': true,
+    // WebDriver clicks on the elements, not native taps: on iOS 26 Safari (address bar at the bottom)
+    // Appium's native taps land off target for small and low buttons. Native touch is a follow-up.
+    'appium:nativeWebTap': false,
     // a fresh runner's first iOS boot (data migration) takes minutes, longer than Appium's 2-minute default
     'appium:simulatorStartupTimeout': 900_000,
     // the first session builds WebDriverAgent with xcodebuild: that takes minutes on a fresh runner

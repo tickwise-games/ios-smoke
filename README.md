@@ -20,11 +20,13 @@ never switch to a `-large`/`-xlarge` runner label, those are billed.
 2. the service worker takes control
 3. no "Update available" on the first visit
 4. no button outside the safe area (portrait home and level, landscape level) + non-blank screenshots
-5. level 1 opened and cleared with taps only (it searches for a working plan; it knows no solution)
+5. level 1 opened and cleared through the UI only (WebDriver clicks on the visible buttons; it searches
+   for a working plan, it knows no solution)
 6. progress survives a reload
 7. starts in full mode offline after the first visit (the game's host is blocked with `pf`)
 
 Screenshots are checked on the runner and never uploaded: Safari's address bar shows the target's
 domain, and a public repo's artifacts are downloadable by anyone.
 
-Not covered yet: Add to Home Screen (standalone mode), and the update prompt after a new deploy.
+Not covered yet: Add to Home Screen (standalone mode), the update prompt after a new deploy, and real
+touch input (Appium's native taps miss on iOS 26 Safari, so the audio unlock on first touch is untested).
