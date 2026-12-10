@@ -1,0 +1,14 @@
+{
+  "name": "ios-smoke",
+  "private": true,
+  "type": "module",
+  "description": "Plays a live web game in Mobile Safari (iOS Simulator) like a player: taps and looks only.",
+  "engines": { "node": ">=24" },
+  "scripts": {
+    "smoke": "node smoke.mjs"
+  },
+  "dependencies": {
+    "pngjs": "7.0.0",
+    "webdriverio": "10.2.0"
+  }
+}

@@ -1,0 +1,74 @@
+# Manual only: started by the game repo's /release (gh workflow run), never on push or schedule.
+# A public repo, so standard GitHub-hosted runners are free. Never use a -large/-xlarge label: those bill.
+name: ios-smoke
+
+on:
+  workflow_dispatch:
+    inputs:
+      device:
+        description: Simulator device (a model with a notch / Dynamic Island)
+        default: iPhone 16
+        required: false
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ios-smoke
+  cancel-in-progress: false
+
+jobs:
+  smoke:
+    runs-on: macos-15
+    timeout-minutes: 45
+    steps:
+      # The target is a repo secret, so neither the URL nor the game's name shows in this public log.
+      - name: Hide the target in the log
+        env:
+          SMOKE_URL: ${{ secrets.SMOKE_URL }}
+        run: |
+          test -n "$SMOKE_URL" || { echo "the SMOKE_URL secret is not set"; exit 1; }
+          host="${SMOKE_URL#https://}"; host="${host%%/*}"
+          echo "::add-mask::$host"
+          echo "::add-mask::${host%%.*}"
+
+      - uses: actions/checkout@v7
+
+      - uses: actions/setup-node@v7
+        with:
+          node-version: 24
+          cache: npm
+
+      - run: npm ci
+
+      - name: Install Appium + XCUITest driver (pinned)
+        run: |
+          npm install --global appium@4.1.0
+          appium driver install xcuitest@13.9.1
+
+      - name: Boot the simulator
+        id: sim
+        run: node lib/bootSimulator.mjs "${{ inputs.device }}" >> "$GITHUB_OUTPUT"
+
+      - name: Start Appium
+        run: |
+          appium --log-level error > appium.log 2>&1 &
+          for i in $(seq 1 60); do curl -sf http://127.0.0.1:4723/status > /dev/null && exit 0; sleep 1; done
+          echo "Appium did not start"; exit 1
+
+      - name: Play it like a player
+        env:
+          SMOKE_URL: ${{ secrets.SMOKE_URL }}
+          SIM_UDID: ${{ steps.sim.outputs.udid }}
+          SIM_IOS: ${{ steps.sim.outputs.ios }}
+        run: node smoke.mjs
+
+      # Screenshots only, only on failure, kept 2 days: a public repo's artifacts can be downloaded by
+      # any GitHub user. The Appium log is never uploaded (it holds the URL; masking covers logs only).
+      - if: failure()
+        uses: actions/upload-artifact@v7
+        with:
+          name: failure-screenshots
+          path: shots/
+          retention-days: 2
+          if-no-files-found: ignore
