@@ -24,6 +24,7 @@ never switch to a `-large`/`-xlarge` runner label, those are billed.
 6. progress survives a reload
 7. starts in full mode offline after the first visit (the game's host is blocked with `pf`)
 
-Screenshots are uploaded only when a check fails, and kept 2 days.
+Screenshots are checked on the runner and never uploaded: Safari's address bar shows the target's
+domain, and a public repo's artifacts are downloadable by anyone.
 
 Not covered yet: Add to Home Screen (standalone mode), and the update prompt after a new deploy.

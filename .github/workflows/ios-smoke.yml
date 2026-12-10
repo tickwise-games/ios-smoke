@@ -63,12 +63,6 @@ jobs:
           SIM_IOS: ${{ steps.sim.outputs.ios }}
         run: node smoke.mjs
 
-      # Screenshots only, only on failure, kept 2 days: a public repo's artifacts can be downloaded by
-      # any GitHub user. The Appium log is never uploaded (it holds the URL; masking covers logs only).
-      - if: failure()
-        uses: actions/upload-artifact@v7
-        with:
-          name: failure-screenshots
-          path: shots/
-          retention-days: 2
-          if-no-files-found: ignore
+      # Nothing is uploaded: a public repo's artifacts are downloadable by anyone, and Safari's address
+      # bar in every screenshot shows the target's domain (log masking does not cover images or files).
+      # The screenshots are checked on the runner and vanish with it; the log says what failed.

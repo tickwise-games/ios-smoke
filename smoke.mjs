@@ -58,17 +58,6 @@ async function run(browser) {
     await checkSafeArea(browser, 'level portrait');
     await checkScreenshot(browser, 'level-portrait');
   });
-  await check(browser, 'level, landscape: safe area + screenshot', async () => {
-    await browser.setOrientation('LANDSCAPE');
-    await browser.pause(1500);
-    try {
-      await checkSafeArea(browser, 'level landscape');
-      await checkScreenshot(browser, 'level-landscape');
-    } finally {
-      await browser.setOrientation('PORTRAIT');
-      await browser.pause(1500);
-    }
-  });
   await check(browser, 'level 1 cleared by tapping a plan together', async () => {
     const runs = await clearLevel(browser);
     await checkScreenshot(browser, 'level-cleared');
@@ -80,14 +69,29 @@ async function run(browser) {
     if (!(await (await byTestId(browser, 'level-l2')).isEnabled()))
       throw new Error('level 2 is still locked after clearing level 1');
   });
+  // Rotation comes after all the taps: on iOS 26 the first native tap after a rotation missed its
+  // button (Appium keeps the web view's old offset), so nothing taps in or after landscape.
+  await check(browser, 'level 2, landscape: safe area + screenshot', async () => {
+    await (await byTestId(browser, 'play')).click();
+    await (await byTestId(browser, 'run')).waitForDisplayed({ timeout: 15_000 });
+    await browser.setOrientation('LANDSCAPE');
+    await browser.pause(1500);
+    try {
+      await checkSafeArea(browser, 'level landscape');
+      await checkScreenshot(browser, 'level-landscape');
+    } finally {
+      await browser.setOrientation('PORTRAIT');
+      await browser.pause(1500);
+    }
+  });
   await check(browser, 'starts offline after the first visit', async () => {
     const blocked = await cutOffHost(URL);
-    const isReachable = await browser.executeAsync((done) => {
+    const isReachable = await browser.execute(() =>
       fetch(`/api/boot?probe=${Date.now()}`, { cache: 'no-store' }).then(
-        () => done(true),
-        () => done(false),
-      );
-    });
+        () => true,
+        () => false,
+      ),
+    );
     if (isReachable) throw new Error(`still online after blocking ${blocked} addresses`);
     await browser.refresh();
     await openHome(browser);
