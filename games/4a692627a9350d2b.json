@@ -1,0 +1,35 @@
+{
+  "$comment": "The first game (it also answers to the plain SMOKE_URL secret). Selectors and taps only.",
+  "home": "@featured",
+  "fullMode": "html[data-mode=\"full\"]",
+  "updatePrompt": "@update-toast",
+  "offlineProbe": "/api/boot",
+  "openLevel": [
+    { "tap": "@play" },
+    { "waitFor": "@run" }
+  ],
+  "playLevel": [
+    { "waitFor": "@run" },
+    {
+      "search": {
+        "items": "@card-{id}",
+        "value": "@card-{id} .vtime",
+        "down": "@minus-{id}",
+        "up": "@plus-{id}",
+        "maxSteps": 16,
+        "attempt": [
+          { "tap": "@run", "gone": true, "message": "the tap on Run did not start the run (it is still shown)" },
+          { "until": { "clear": "@clear-sheet", "crash": "@crash-sheet" }, "timeout": 45000, "message": "the run never ended" }
+        ],
+        "success": "clear",
+        "retry": [
+          { "tap": "@adjust" },
+          { "waitFor": "@run", "timeout": 10000 }
+        ]
+      }
+    }
+  ],
+  "afterReload": [
+    { "expectEnabled": "@level-l2", "message": "level 2 is still locked after clearing level 1" }
+  ]
+}

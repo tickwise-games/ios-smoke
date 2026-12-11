@@ -1,16 +1,18 @@
 // iOS smoke test of a live web game in Mobile Safari (iOS Simulator). It taps and looks like a player;
-// it holds no game code, no level data and no keys. The target comes from the SMOKE_URL secret.
+// it holds no game code, no level data and no keys. The target comes from a repository secret and the
+// game's selectors and taps from games/<GAME_ID>.json (see README.md).
 // Exit code 1 when any check fails: the caller (/release in the game repo) then stops.
 import { remote } from 'webdriverio';
-import { clearLevel } from './lib/play.mjs';
+import { css, loadGame } from './lib/game.mjs';
+import { runSteps } from './lib/steps.mjs';
 import { checkSafeArea, checkScreenshot } from './lib/screen.mjs';
 import { cutOffHost } from './lib/network.mjs';
 
 const URL = process.env.SMOKE_URL;
 if (!URL) throw new Error('SMOKE_URL is not set');
+const game = loadGame(process.env.GAME_ID ?? '');
 
 const results = [];
-const byTestId = (browser, id) => browser.$(`[data-testid="${id}"]`);
 const slug = (text) => text.toLowerCase().replace(/[^a-z0-9]+/g, '-');
 
 async function check(browser, name, body) {
@@ -26,53 +28,62 @@ async function check(browser, name, body) {
   }
 }
 
-const mode = (browser) => browser.execute(() => document.documentElement.dataset.mode ?? '');
+/** A check the step file leaves out is reported as skipped, not passed. */
+function skip(name, missing) {
+  console.log(`– ${name}: skipped (no "${missing}" in the step file)`);
+}
+
 const isControlled = (browser) => browser.execute(() => !!navigator.serviceWorker?.controller);
 
 async function openHome(browser) {
-  await (await byTestId(browser, 'featured')).waitForDisplayed({ timeout: 30_000 });
+  await (await browser.$(css(game.home))).waitForDisplayed({ timeout: 30_000 });
+}
+
+async function expectFullMode(browser, when) {
+  if (!game.fullMode) return;
+  if (!(await (await browser.$(css(game.fullMode))).isExisting()))
+    throw new Error(`${when}: not in full mode (${game.fullMode} not found)`);
 }
 
 async function run(browser) {
-  await check(browser, 'boots in full mode, not demo', async () => {
+  await check(browser, game.fullMode ? 'boots in full mode, not demo' : 'boots to the home screen', async () => {
     await browser.url(URL);
     await openHome(browser);
-    const m = await mode(browser);
-    if (m !== 'full') throw new Error(`mode is "${m}"`);
+    await expectFullMode(browser, 'first visit');
   });
   await check(browser, 'service worker takes control (offline-ready)', async () => {
     await browser.waitUntil(() => isControlled(browser), { timeout: 30_000, timeoutMsg: 'no controller' });
   });
-  await check(browser, 'no update prompt on the first visit', async () => {
-    await browser.pause(10_000);
-    if (await (await byTestId(browser, 'update-toast')).isExisting())
-      throw new Error('"Update available" is shown to a first-time player');
-  });
+  if (game.updatePrompt)
+    await check(browser, 'no update prompt on the first visit', async () => {
+      await browser.pause(10_000);
+      if (await (await browser.$(css(game.updatePrompt))).isExisting())
+        throw new Error('"Update available" is shown to a first-time player');
+    });
+  else skip('no update prompt on the first visit', 'updatePrompt');
   await check(browser, 'home, portrait: safe area + screenshot', async () => {
     await checkSafeArea(browser, 'home portrait');
     await checkScreenshot(browser, 'home-portrait');
   });
   await check(browser, 'level 1 opens with a tap', async () => {
-    await (await byTestId(browser, 'play')).click();
-    await (await byTestId(browser, 'run')).waitForDisplayed({ timeout: 15_000 });
+    await runSteps(browser, game.openLevel);
     await checkSafeArea(browser, 'level portrait');
     await checkScreenshot(browser, 'level-portrait');
   });
-  await check(browser, 'level 1 cleared by tapping a plan together', async () => {
-    const runs = await clearLevel(browser);
+  await check(browser, 'level 1 cleared through the UI', async () => {
+    const { note } = await runSteps(browser, game.playLevel);
     await checkScreenshot(browser, 'level-cleared');
-    return `${runs} runs`;
+    return note;
   });
   await check(browser, 'progress survives a reload', async () => {
     await browser.refresh();
     await openHome(browser);
-    if (!(await (await byTestId(browser, 'level-l2')).isEnabled()))
-      throw new Error('level 2 is still locked after clearing level 1');
+    if (game.afterReload) await runSteps(browser, game.afterReload);
+    else return 'home shown; no "afterReload" steps to check progress';
   });
   // Rotation comes after the level is played, so a layout change cannot get in the way of the plan.
-  await check(browser, 'level 2, landscape: safe area + screenshot', async () => {
-    await (await byTestId(browser, 'play')).click();
-    await (await byTestId(browser, 'run')).waitForDisplayed({ timeout: 15_000 });
+  await check(browser, 'next level, landscape: safe area + screenshot', async () => {
+    await runSteps(browser, game.openLevel);
     await browser.setOrientation('LANDSCAPE');
     await browser.pause(1500);
     try {
@@ -83,21 +94,24 @@ async function run(browser) {
       await browser.pause(1500);
     }
   });
-  await check(browser, 'starts offline after the first visit', async () => {
-    const blocked = await cutOffHost(URL);
-    const isReachable = await browser.execute(() =>
-      fetch(`/api/boot?probe=${Date.now()}`, { cache: 'no-store' }).then(
-        () => true,
-        () => false,
-      ),
-    );
-    if (isReachable) throw new Error(`still online after blocking ${blocked} addresses`);
-    await browser.refresh();
-    await openHome(browser);
-    const m = await mode(browser);
-    if (m !== 'full') throw new Error(`offline start is in "${m}" mode`);
-    await checkScreenshot(browser, 'home-offline');
-  });
+  if (game.offlineProbe)
+    await check(browser, 'starts offline after the first visit', async () => {
+      const blocked = await cutOffHost(URL);
+      const isReachable = await browser.execute(
+        (probe) =>
+          fetch(`${probe}${probe.includes('?') ? '&' : '?'}probe=${Date.now()}`, { cache: 'no-store' }).then(
+            () => true,
+            () => false,
+          ),
+        game.offlineProbe,
+      );
+      if (isReachable) throw new Error(`still online after blocking ${blocked} addresses`);
+      await browser.refresh();
+      await openHome(browser);
+      await expectFullMode(browser, 'offline start');
+      await checkScreenshot(browser, 'home-offline');
+    });
+  else skip('starts offline after the first visit', 'offlineProbe');
 }
 
 const browser = await remote({

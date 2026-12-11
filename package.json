@@ -5,7 +5,9 @@
   "description": "Plays a live web game in Mobile Safari (iOS Simulator) like a player: taps and looks only.",
   "engines": { "node": ">=24" },
   "scripts": {
-    "smoke": "node smoke.mjs"
+    "smoke": "node smoke.mjs",
+    "game-file": "node lib/gameFile.mjs name",
+    "check-games": "node lib/gameFile.mjs check"
   },
   "dependencies": {
     "pngjs": "7.0.0",
