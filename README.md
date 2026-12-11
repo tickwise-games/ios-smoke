@@ -11,8 +11,7 @@ gh workflow run ios-smoke.yml -R tickwise-games/ios-smoke -f game=<game>
 gh run watch -R tickwise-games/ios-smoke --exit-status "$(gh run list -R tickwise-games/ios-smoke -w ios-smoke.yml -L 1 --json databaseId -q '.[0].databaseId')"
 ```
 
-Without `game`, it tests the first game. That game also falls back to the older plain `SMOKE_URL`
-secret while its own `SMOKE_URL_<GAME>` is not set, so callers from before keep working.
+`game` is required: a run without it fails at once.
 
 The game's name, its URL's host and the host's first label are masked in the log. Nothing is uploaded.
 

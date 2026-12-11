@@ -6,9 +6,8 @@ on:
   workflow_dispatch:
     inputs:
       game:
-        description: Game name (lowercase, its URL is the SMOKE_URL_<GAME> secret); empty = the first game
-        default: ''
-        required: false
+        description: Game name (lowercase a-z 0-9 _; its URL is the SMOKE_URL_<GAME> secret)
+        required: true
       device:
         description: Simulator device (a model with a notch / Dynamic Island)
         default: iPhone 16
@@ -29,29 +28,21 @@ jobs:
       # Neither the URL nor the game's name may show in this public log. The game is read from the event
       # file, not ${{ inputs.game }}, which would print in this step's script before it is masked. Its step
       # file is games/<sha256(name)[:16]>.json, so this public repo never names a game either.
-      # FIRST_GAME is the id of the first game: when the game is empty or that one and its own
-      # SMOKE_URL_<GAME> secret is not set, the plain SMOKE_URL secret is used (callers from before).
       - name: Pick the target and hide it in the log
         env:
-          FIRST_GAME: 4a692627a9350d2b
           GAME_URL: ${{ secrets[format('SMOKE_URL_{0}', inputs.game)] }}
-          FALLBACK_URL: ${{ secrets.SMOKE_URL }}
         run: |
           typed=$(jq -r '.inputs.game // ""' "$GITHUB_EVENT_PATH")
           game=$(printf '%s' "$typed" | tr '[:upper:]' '[:lower:]')
-          if [ -n "$game" ]; then
-            echo "::add-mask::$typed"
-            first=$(printf '%s' "${game:0:1}" | tr '[:lower:]' '[:upper:]')
-            echo "::add-mask::$game"
-            echo "::add-mask::$(printf '%s' "$game" | tr '[:lower:]' '[:upper:]')"
-            echo "::add-mask::$first${game:1}"
-            case "$game" in *[!a-z0-9_]*) echo "the game input may hold only a-z, 0-9 and _"; exit 1;; esac
-            id=$(printf '%s' "$game" | shasum -a 256 | cut -c1-16)
-          else
-            id=$FIRST_GAME
-          fi
+          test -n "$game" || { echo "no game given: pass -f game=<game>"; exit 1; }
+          echo "::add-mask::$typed"
+          first=$(printf '%s' "${game:0:1}" | tr '[:lower:]' '[:upper:]')
+          echo "::add-mask::$game"
+          echo "::add-mask::$(printf '%s' "$game" | tr '[:lower:]' '[:upper:]')"
+          echo "::add-mask::$first${game:1}"
+          case "$game" in *[!a-z0-9_]*) echo "the game input may hold only a-z, 0-9 and _"; exit 1;; esac
+          id=$(printf '%s' "$game" | shasum -a 256 | cut -c1-16)
           url=$GAME_URL
-          if [ -z "$url" ] && [ "$id" = "$FIRST_GAME" ]; then url=$FALLBACK_URL; fi
           test -n "$url" || { echo "the SMOKE_URL_<GAME> secret for this game is not set"; exit 1; }
           host="${url#https://}"; host="${host%%/*}"
           echo "::add-mask::$host"

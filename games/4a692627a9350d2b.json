@@ -1,5 +1,5 @@
 {
-  "$comment": "The first game (it also answers to the plain SMOKE_URL secret). Selectors and taps only.",
+  "$comment": "Selectors and taps only.",
   "home": "@featured",
   "fullMode": "html[data-mode=\"full\"]",
   "updatePrompt": "@update-toast",
