@@ -62,6 +62,10 @@ one 0…`maxSteps` taps of `up`, watching `value` change, runs the `attempt` ste
 6. progress survives a reload
 7. starts in full mode offline after the first visit (the game's host is blocked with `pf`)
 
+Opening the Safari session is retried up to 3 times (WebDriverAgent that never starts, or Safari's web
+inspector that is late), restarting Appium and rebooting the simulator in between. Each attempt is bounded
+so the run still ends inside the 45-minute cap; see [lib/session.mjs](lib/session.mjs).
+
 Screenshots are checked on the runner and never uploaded: Safari's address bar shows the target's
 domain, and a public repo's artifacts are downloadable by anyone.
 

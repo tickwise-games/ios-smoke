@@ -47,6 +47,7 @@ jobs:
           host="${url#https://}"; host="${host%%/*}"
           echo "::add-mask::$host"
           echo "::add-mask::${host%%.*}"
+          echo "JOB_STARTED=$(date +%s)" >> "$GITHUB_ENV"
           echo "GAME_ID=$id" >> "$GITHUB_ENV"
           echo "SMOKE_URL=$url" >> "$GITHUB_ENV"
 
@@ -89,7 +90,9 @@ jobs:
 
       - name: Start Appium
         run: |
-          appium --log-level info --log-no-colors > appium.log 2>&1 &
+          # the pid lets smoke.mjs restart Appium between session attempts (lib/session.mjs)
+          appium --log-level info --log-no-colors --log-timestamp > appium.log 2>&1 &
+          echo $! > appium.pid
           for i in $(seq 1 60); do curl -sf http://127.0.0.1:4723/status > /dev/null && exit 0; sleep 1; done
           echo "Appium did not start"; exit 1
 

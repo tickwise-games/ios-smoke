@@ -2,11 +2,11 @@
 // it holds no game code, no level data and no keys. The target comes from a repository secret and the
 // game's selectors and taps from games/<GAME_ID>.json (see README.md).
 // Exit code 1 when any check fails: the caller (/release in the game repo) then stops.
-import { remote } from 'webdriverio';
 import { css, loadGame } from './lib/game.mjs';
 import { runSteps } from './lib/steps.mjs';
 import { checkSafeArea, checkScreenshot } from './lib/screen.mjs';
 import { cutOffHost } from './lib/network.mjs';
+import { openSession } from './lib/session.mjs';
 
 const URL = process.env.SMOKE_URL;
 if (!URL) throw new Error('SMOKE_URL is not set');
@@ -114,29 +114,7 @@ async function run(browser) {
   else skip('starts offline after the first visit', 'offlineProbe');
 }
 
-const browser = await remote({
-  hostname: '127.0.0.1',
-  port: 4723,
-  logLevel: 'error',
-  connectionRetryTimeout: 900_000,
-  connectionRetryCount: 0,
-  capabilities: {
-    platformName: 'iOS',
-    browserName: 'Safari',
-    'appium:automationName': 'XCUITest',
-    'appium:udid': process.env.SIM_UDID,
-    'appium:platformVersion': process.env.SIM_IOS,
-    // WebDriver clicks on the elements, not native taps: on iOS 26 Safari (address bar at the bottom)
-    // Appium's native taps land off target for small and low buttons. Native touch is a follow-up.
-    'appium:nativeWebTap': false,
-    // a fresh runner's first iOS boot (data migration) takes minutes, longer than Appium's 2-minute default
-    'appium:simulatorStartupTimeout': 900_000,
-    // the first session builds WebDriverAgent with xcodebuild: that takes minutes on a fresh runner
-    'appium:wdaLaunchTimeout': 900_000,
-    'appium:wdaConnectionTimeout': 900_000,
-    'appium:newCommandTimeout': 300,
-  },
-});
+const browser = await openSession();
 try {
   await run(browser);
 } finally {
